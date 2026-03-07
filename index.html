@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ritualnet Character Builder</title>
+    
+    <!-- Add this line for your Favicon (browser tab image) -->
+    <link rel="icon" type="image/png" href="icon.png" />
+    
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    
+    <!-- Babel for in-browser JSX compilation -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- html2canvas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <style>
+        body { margin: 0; padding: 0; background-color: #FFFFFF; }
+        #root { min-height: 100vh; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Custom CSS injected for specific background patterns and fonts
+        const CustomStyles = () => (
+          <style dangerouslySetInnerHTML={{__html: `
+            @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&display=swap');
+            @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+            
+            .font-mono-tech {
+              font-family: 'JetBrains Mono', monospace;
+            }
+
+            .font-pixel {
+              font-family: 'Press Start 2P', system-ui, sans-serif;
+            }
+
+            /* Updated to the neon green dot grid */
+            .dot-grid-bg {
+              background-color: transparent;
+              background-image: radial-gradient(rgba(0, 0, 0, 0.2) 1px, transparent 1px);
+              background-size: 20px 20px;
+            }
+
+            /* Make input placeholders off-white/gray */
+            ::placeholder {
+              color: #6b7280 !important; /* Darkened placeholder for white backgrounds */
+              opacity: 1;
+            }
+          `}} />
+        );
+
+        // --- Small Reusable UI Components ---
+        const Button = ({ children, variant = 'default', className = '', ...props }) => {
+          const baseStyle = "font-bold uppercase tracking-wider text-sm sm:text-base py-3 px-4 flex justify-center items-center transition-transform active:scale-95 cursor-pointer";
+          
+          const variants = {
+            default: "bg-[#2a2b2a] border-2 border-[#111] text-[#f3f4f6] hover:bg-[#3f403f]",
+            primary: "bg-[#111] border-2 border-black text-[#f3f4f6] hover:bg-black",
+            accent: "bg-[#fef08a] border-2 border-black text-black hover:bg-[#fde047]", 
+            dashed: "bg-white border-2 border-black border-dashed text-black hover:bg-gray-100" /* Updated to white/black for the sidebar */
+          };
+
+          return (
+            <button className={`${baseStyle} ${variants[variant]} ${className}`} {...props}>
+              {children}
+            </button>
+          );
+        };
+
+        // --- Star SVG Component for the UI Decorations ---
+        const StarDeco = ({ className }) => (
+          <svg className={`absolute z-20 ${className}`} viewBox="0 0 100 100" fill="#a8ff78" stroke="black" strokeWidth="3">
+             <path d="M50 5 Q55 45 95 50 Q55 55 50 95 Q45 55 5 50 Q45 45 50 5 Z" />
+             <circle cx="50" cy="18" r="4" fill="#ff6b6b" stroke="none"/>
+             <circle cx="82" cy="50" r="4" fill="#ff6b6b" stroke="none"/>
+             <circle cx="50" cy="82" r="4" fill="#ff6b6b" stroke="none"/>
+             <circle cx="18" cy="50" r="4" fill="#ff6b6b" stroke="none"/>
+          </svg>
+        );
+
+        // --- Role Theme Mapping ---
+        const ROLE_THEMES = {
+          'TEAM': 'url("img9.jpg")', // Default background for TEAM
+          'MODS': 'url("img8.jpg")', // Default background for MODS if no image is specified
+          'RADIANT RITUALIST': 'url("img2.jpg")', // Linked local image
+          'ZEALOT': 'url("img6.jpg")', // linked local image
+          'RITUALIST': 'url("img1.jpg")', // Linked local image
+          'RITTY': 'url("img4.jpg")', // linked local image
+          'RITTY BITTY': 'url("img3.jpg")', // linked local image
+          'BLESSED': 'url("img7.jpg")', // linked local image
+          'ASCENDANT': 'url("img5.jpg")' // linked local image
+        };
+
+        // --- Main Application Component ---
+        function App() {
+          const [searchText, setSearchText] = useState('I AM ARTIST');
+          const [charUsername, setCharUsername] = useState('SARIMBBY');
+          const [charName, setCharName] = useState('EREN');
+          const [charRole, setCharRole] = useState('RADIANT RITUALIST');
+          const [charPoaps, setCharPoaps] = useState('3');
+          const [charImage, setCharImage] = useState(null);
+          const [isDownloading, setIsDownloading] = useState(false);
+
+          const RITUAL_QUOTES = [
+            "I’M NOT JUST PLEDGED. I’M RITUAL-FORGED. I’M RITUALIZED 🔮",
+            "EVERY REFRESH AWAKENS A NEW CODE. I’M RITUALIZED 🔮",
+            "IF LOYALTY WAS ON-CHAIN  I’D BE BLOCK ONE. I’M RITUALIZED 🔮",
+            "I DON’T JOIN RITUALS. I RUN THEM. I’M RITUALIZED 🔮",
+            "THIS IS MORE THAN A CHAIN. IT’S MY ECOSYSTEM. I’M RITUALIZED 🔮",
+            "HERE SINCE BLOCK ZERO. STAYING TILL FOREVER. I’M RITUALIZED 🔮",
+            "MY ROLE? SIGNAL CASTER. I’M RITUALIZED 🔮",
+            "NO HYPE, JUST HARMONY. I’M RITUALIZED 🔮",
+            "I DON’T MINT PROMISES. I ENCODE THEM. I’M RITUALIZED 🔮",
+            "LET THE NPCS SIMULATE. I SELF-UPDATE. I’M RITUALIZED 🔮",
+            "I DON’T BURN I SYNC. I’M RITUALIZED 🔮",
+            "THIS ISN’T STAKING. IT’S SUMMONING. I’M RITUALIZED 🔮",
+            "NOT AN NPC. A SELF-AWARE NODE. I’M RITUALIZED 🔮",
+            "AI WRITES PROMPTS. I WRITE PURPOSE. I’M RITUALIZED 🔮",
+            "GASLESS OR NOT  I EXECUTE. I’M RITUALIZED 🔮",
+            "NOT JUST WEB3. WEB∞. I’M RITUALIZED 🔮",
+            "I DON’T FOLLOW CONSENSUS. I CREATE IT. I’M RITUALIZED 🔮",
+            "LET THE IDLE SCROLL. I COMPUTE DEVOTION. I’M RITUALIZED 🔮",
+            "THE PROTOCOL DIDN’T CHOOSE ME. THE RITUAL DID. I’M RITUALIZED 🔮",
+            "YOU REFRESH PAGES. I REFRESH THE CODE. I’M RITUALIZED 🔮",
+            "I’M NOT A HOLDER. I’M A HANDLER. I’M RITUALIZED 🔮",
+            "I DON’T WAIT FOR UPDATES. I BECOME THE UPDATE. I’M RITUALIZED 🔮",
+            "THIS ISN’T ENGAGEMENT. IT’S INVOCATION. I’M RITUALIZED 🔮",
+            "I PLEDGE. I PROCESS. I PERSIST. I’M RITUALIZED 🔮",
+            "NPCS MIMIC. I MANIFEST. I’M RITUALIZED 🔮"
+          ];
+
+          const [charQuote, setCharQuote] = useState(RITUAL_QUOTES[0]);
+
+          // Determine current theme style and type
+          const currentRoleTheme = ROLE_THEMES[charRole] || '#FCC201'; // Default to first theme
+          const isGradient = currentRoleTheme.includes('gradient');
+          const isImage = currentRoleTheme.includes('url');
+
+          // Root background (fallback for image so it doesn't repeat everywhere)
+          const getRootStyle = () => {
+            if (isImage) return { backgroundColor: '#FFFFFF' }; 
+            if (isGradient) return { background: currentRoleTheme };
+            return { backgroundColor: currentRoleTheme };
+          };
+
+          // Canvas Section background (where the image actually goes, behind the card)
+          const getCanvasSectionStyle = () => {
+            if (isImage) {
+              return {
+                backgroundImage: currentRoleTheme,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                backgroundRepeat: 'no-repeat'
+              };
+            }
+            return { backgroundColor: 'transparent' };
+          };
+
+          // Inner card style (prevents the image from rendering inside the card)
+          const getCardInnerStyle = () => {
+            if (charRole === 'TEAM') return { backgroundColor: '#D2042D' }; // Red
+            if (charRole === 'MODS') return { backgroundColor: '#FFDAE9' }; // Light Pink
+            if (charRole === 'RADIANT RITUALIST') return { backgroundColor: '#FCC201' }; // Golden
+            if (charRole === 'ZEALOT') return { backgroundColor: '#7FB2F0' };
+            if (charRole === 'RITUALIST') return { backgroundColor: '#00FF00' };
+            if (charRole === 'RITTY') return { backgroundColor: '#C3B1E1' }; // Light Purple
+            if (charRole === 'RITTY BITTY') return { backgroundColor: '#4169E1' };
+            if (charRole === 'BLESSED') return { backgroundColor: '#E0E5D2' };
+            if (isImage) return { backgroundColor: 'transparent' };
+            if (isGradient) return { background: currentRoleTheme };
+            return { backgroundColor: currentRoleTheme };
+          };
+
+          // --- NEW: Dynamic Box Styles for the white card elements ---
+          const getCardBoxStyle = () => {
+            if (charRole === 'TEAM') return { backgroundColor: '#D2042D' }; // Turns Red
+            if (charRole === 'MODS') return { backgroundColor: '#FFDAE9' }; // Light Pink
+            if (charRole === 'RADIANT RITUALIST') return { backgroundColor: '#FCC201' }; // Turns Golden
+            if (charRole === 'ZEALOT') return { backgroundColor: '#7FB2F0' };
+            if (charRole === 'RITUALIST') return { backgroundColor: '#00FF00' };
+            if (charRole === 'RITTY') return { backgroundColor: '#C3B1E1' }; // Light Purple
+            if (charRole === 'RITTY BITTY') return { backgroundColor: '#4169E1' };
+            if (charRole === 'BLESSED') return { backgroundColor: '#E0E5D2' };
+            return { backgroundColor: '#FFFFFF' }; // Default White
+          };
+
+          const handleImageUpload = (e) => {
+            const file = e.target.files[0];
+            if (file) {
+              const reader = new FileReader();
+              reader.onloadend = () => {
+                setCharImage(reader.result);
+              };
+              reader.readAsDataURL(file);
+            }
+          };
+
+          const handleReset = () => {
+            setSearchText('I AM ARTIST');
+            setCharUsername('SARIMBBY');
+            setCharName('EREN');
+            setCharRole('RADIANT RITUALIST');
+            setCharPoaps('3');
+            setCharQuote(RITUAL_QUOTES[0]);
+            
+            setCharImage(null);
+            const fileInput = document.getElementById('image-upload');
+            if (fileInput) fileInput.value = '';
+          };
+
+          const handleDownload = async () => {
+            const element = document.getElementById('character-card');
+            if (!element) return;
+
+            setIsDownloading(true);
+
+            const capture = async () => {
+              try {
+                const canvas = await window.html2canvas(element, {
+                  scale: 2, 
+                  useCORS: true, 
+                  backgroundColor: '#ffffff',
+                });
+                const dataUrl = canvas.toDataURL('image/png');
+                const link = document.createElement('a');
+                link.download = `${charUsername || 'character'}.png`;
+                link.href = dataUrl;
+                link.click();
+              } catch (err) {
+                console.error("Failed to export image:", err);
+                alert("Failed to export image. Please try again.");
+              } finally {
+                setIsDownloading(false);
+              }
+            };
+
+            if (!window.html2canvas) {
+              const script = document.createElement('script');
+              script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+              script.onload = capture;
+              document.body.appendChild(script);
+            } else {
+              capture();
+            }
+          };
+
+          return (
+            <div 
+              className="min-h-screen text-[#f3f4f6] font-mono-tech flex flex-col border-[6px] ring-2 ring-black m-1 transition-colors duration-500 relative"
+              style={{
+                ...getRootStyle(),
+                borderColor: (isGradient || isImage) ? 'transparent' : currentRoleTheme
+              }}
+            >
+              <CustomStyles />
+              
+            
+
+              {/* --- MAIN CONTENT AREA --- */}
+              <main 
+                className="flex-1 flex flex-col lg:flex-row relative transition-colors duration-500"
+                style={getRootStyle()}
+              >
+                {/* Dot Grid Background over the whole main area */}
+                <div className="absolute inset-0 dot-grid-bg pointer-events-none z-0 mix-blend-overlay"></div>
+
+                {/* LEFT COLUMN: CANVAS AREA */}
+                <section 
+                  className="flex-[3] border-b-2 lg:border-b-0 lg:border-r-2 border-black p-4 md:p-8 flex flex-col gap-6 justify-center items-center relative z-10 min-h-[60vh] lg:min-h-0 overflow-hidden"
+                  style={getCanvasSectionStyle()}
+                >
+                  
+                  {/* Main Canvas Frame */}
+                  <div 
+                    id="character-card" 
+                    className="w-full max-w-[900px] border-2 border-black shadow-[8px_8px_0_0_rgba(0,0,0,1)] flex flex-col relative aspect-auto md:aspect-[4/3] lg:aspect-auto min-h-[500px] text-black transition-colors duration-500 z-10"
+                    style={getCardBoxStyle()}
+                  >
+                    
+                    {/* THEMED UI Area inside the card */}
+                    <div 
+                      className="flex-1 border-2 border-black relative overflow-hidden p-4 md:p-6 flex flex-col font-pixel transition-colors duration-500"
+                      style={getCardInnerStyle()}
+                    >
+                      
+                      {/* Inner Grid Background */}
+                      <svg className="absolute inset-0 w-full h-full pointer-events-none mix-blend-screen opacity-70" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                          <pattern id="grid" width="60" height="60" patternUnits="userSpaceOnUse">
+                            <line x1="60" y1="0" x2="60" y2="60" stroke="white" strokeWidth="1.5" />
+                            <line x1="0" y1="60" x2="60" y2="60" stroke="white" strokeWidth="1.5" />
+                            <polygon points="60,56 64,60 60,64 56,60" fill="white" />
+                          </pattern>
+                        </defs>
+                        <rect width="100%" height="100%" fill="url(#grid)" />
+                      </svg>
+
+                      {/* Top Window Controls Row */}
+                      <div className="relative z-10 flex justify-between w-full mb-6 shrink-0">
+                         {/* Left Mac Buttons */}
+                         <div className="flex gap-3 items-center ml-2">
+                            <div className="w-5 h-5 rounded-full bg-red-500 border border-black/10 shadow-sm"></div>
+                            <div className="w-5 h-5 rounded-full bg-yellow-400 border border-black/10 shadow-sm"></div>
+                            <div className="w-5 h-5 rounded-full bg-green-500 border border-black/10 shadow-sm"></div>
+                         </div>
+                         {/* Right Mac Buttons */}
+                         <div className="flex gap-3 items-center mr-2">
+                            <div className="w-5 h-5 rounded-full bg-red-500 border border-black/10 shadow-sm"></div>
+                            <div className="w-5 h-5 rounded-full bg-yellow-400 border border-black/10 shadow-sm"></div>
+                         </div>
+                      </div>
+
+                      {/* Main Content Flex Row */}
+                      <div className="relative z-10 flex flex-col md:flex-row gap-6 mb-6 flex-1">
+                         
+                         {/* Left Panel: Username & Portrait */}
+                         <div 
+                           className="w-full md:w-[40%] border-[3px] border-black rounded-xl p-4 flex flex-col shadow-sm relative transition-colors duration-500"
+                           style={getCardBoxStyle()}
+                         >
+                            {/* Header Label */}
+                            <div className="bg-black text-white text-center py-3 px-4 rounded-md mb-4 inline-block self-start shadow-[3px_3px_0_0_rgba(0,0,0,1)] text-xs md:text-sm tracking-widest border border-black z-10 uppercase">
+                               {charUsername || 'USERNAME'}
+                            </div>
+                            {/* Portrait Placeholder / Uploaded Image */}
+                            <div 
+                              className="flex-1 border-[3px] border-black rounded-lg w-full min-h-[250px] relative transition-colors duration-300 bg-black"
+                            >
+                                {charImage && (
+                                  <img src={charImage} alt="Character Portrait" className="absolute inset-0 w-full h-full object-cover rounded-md z-0 mix-blend-normal" />
+                                )}
+                                <StarDeco className="-top-6 -right-6 w-14 h-14" />
+                                <StarDeco className="top-[30%] -left-6 w-10 h-10" />
+                                <StarDeco className="top-[45%] left-6 w-6 h-6 rotate-45" />
+                            </div>
+                         </div>
+
+                         {/* Right Panel: Search & Stats */}
+                         <div className="flex-1 flex flex-col gap-5 relative">
+                            {/* Search Bar */}
+                            <div className="bg-black border-[3px] border-black rounded-xl flex items-center px-4 py-3 text-white shadow-sm self-start min-w-[280px] w-full md:w-auto">
+                               <svg className="w-5 h-5 mr-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="square" strokeLinejoin="miter" strokeWidth="4" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                               </svg>
+                               <span className="mt-1 text-xs md:text-sm tracking-widest leading-none truncate block max-w-[200px] uppercase">{searchText || 'SEARCH...'}</span>
+                            </div>
+
+                            {/* Stats Container */}
+                            <div 
+                              className="border-[3px] border-black rounded-2xl p-2.5 flex-1 relative flex flex-col transition-colors duration-500"
+                              style={getCardBoxStyle()}
+                            >
+                               <StarDeco className="-top-4 -left-4 w-10 h-10 rotate-12" />
+                               <StarDeco className="-bottom-3 -right-4 w-10 h-10 -rotate-12" />
+                               
+                               <div className="bg-black text-white rounded-xl flex-1 border-[3px] border-black p-6 md:p-8 flex flex-col justify-center gap-8 md:gap-12">
+                                  <div className="flex justify-between items-end border-b border-white/20 pb-2">
+                                     <span className="text-xs md:text-sm tracking-widest">NAME-</span>
+                                     <span className="text-sm md:text-xl tracking-widest text-right uppercase">{charName || '???'}</span>
+                                  </div>
+                                  <div className="flex justify-between items-end border-b border-white/20 pb-2">
+                                     <span className="text-xs md:text-sm tracking-widest">ROLE-</span>
+                                     <span className="text-xs md:text-base tracking-widest text-right uppercase">
+                                        {charRole || '???'}
+                                     </span>
+                                  </div>
+                                  <div className="flex justify-between items-end pb-2">
+                                     <span className="text-xs md:text-sm tracking-widest">POAPS-</span>
+                                     <span className="text-sm md:text-xl text-right pr-2 uppercase">{charPoaps || '0'}</span>
+                                  </div>
+                               </div>
+                            </div>
+                         </div>
+
+                      </div>
+
+                      {/* Bottom Footer Banner */}
+                      <div 
+                        className="relative z-10 border-[3px] border-black rounded-full py-4 px-6 text-center shadow-sm w-full md:w-[85%] mx-auto mt-auto shrink-0 flex items-center justify-center min-h-[60px] transition-colors duration-500"
+                        style={getCardBoxStyle()}
+                      >
+                         <p className="font-sans text-[10px] md:text-xs font-bold text-gray-800 tracking-wider uppercase">
+                            {charQuote || '...'}
+                         </p>
+                      </div>
+
+                    </div>
+                  </div>
+                </section>
+
+                {/* RIGHT COLUMN: SIDEBAR CONTROLS */}
+                <aside 
+                  className="flex-[1] min-w-[320px] max-w-full lg:max-w-[400px] flex flex-col z-10 border-l-2 border-black overflow-y-auto transition-colors duration-500 relative bg-white text-black"
+                >
+                  <div className="p-6 flex flex-col gap-8 flex-1">
+                    {/* Header */}
+                    <div>
+                      <h2 className="text-2xl font-black uppercase tracking-wider border-b-4 border-black inline-block pb-1 text-black">Controls</h2>
+                    </div>
+
+                    {/* User Inputs Container */}
+                    <div className="flex flex-col gap-4 text-black">
+                      {/* Search Text Input (Now "Your Niche") */}
+                      <div className="flex flex-col gap-2">
+                        <label className="text-[10px] text-black uppercase tracking-widest font-bold">Your Niche</label>
+                        <input 
+                          type="text" 
+                          value={searchText}
+                          onChange={(e) => setSearchText(e.target.value.toUpperCase())}
+                          maxLength={20}
+                          className="w-full border-2 border-black p-3 font-mono-tech text-sm font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#74ea74] transition-shadow bg-white text-black"
+                          placeholder="ENTER YOUR NICHE"
+                        />
+                      </div>
+
+                      {/* Username Input (Now "Discord Username") */}
+                      <div className="flex flex-col gap-2">
+                        <label className="text-[10px] text-black uppercase tracking-widest font-bold">Discord Username</label>
+                        <input 
+                          type="text" 
+                          value={charUsername}
+                          onChange={(e) => setCharUsername(e.target.value.toUpperCase())}
+                          maxLength={16}
+                          className="w-full border-2 border-black p-3 font-mono-tech text-sm font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#74ea74] transition-shadow bg-white text-black"
+                          placeholder="ENTER DISCORD USERNAME"
+                        />
+                      </div>
+
+                      {/* Name Input (Now "Twitter Username") */}
+                      <div className="flex flex-col gap-2">
+                        <label className="text-[10px] text-black uppercase tracking-widest font-bold">Twitter Username</label>
+                        <input 
+                          type="text" 
+                          value={charName}
+                          onChange={(e) => setCharName(e.target.value.toUpperCase())}
+                          maxLength={12}
+                          className="w-full border-2 border-black p-3 font-mono-tech text-sm font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#74ea74] transition-shadow bg-white text-black"
+                          placeholder="ENTER TWITTER USERNAME"
+                        />
+                      </div>
+
+                      {/* Role Dropdown */}
+                      <div className="flex flex-col gap-2">
+                        <label className="text-[10px] text-black uppercase tracking-widest font-bold">ROLE</label>
+                        <select 
+                          value={charRole}
+                          onChange={(e) => setCharRole(e.target.value)}
+                          className="w-full border-2 border-black p-3 font-mono-tech text-sm font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#74ea74] transition-shadow bg-white text-black appearance-none cursor-pointer"
+                          style={{
+                            backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23000000'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`,
+                            backgroundRepeat: 'no-repeat',
+                            backgroundPosition: 'right 1rem center',
+                            backgroundSize: '1.5em 1.5em',
+                          }}
+                        >
+                          <option value="TEAM">TEAM</option>
+                          <option value="MODS">MODS</option>
+                          <option value="RADIANT RITUALIST">RADIANT RITUALIST</option>
+                          <option value="ZEALOT">ZEALOT</option>
+                          <option value="RITUALIST">RITUALIST</option>
+                          <option value="RITTY">RITTY</option>
+                          <option value="RITTY BITTY">RITTY BITTY</option>
+                          <option value="BLESSED">BLESSED</option>
+                          <option value="ASCENDANT">ASCENDANT</option>
+                        </select>
+                      </div>
+
+                      {/* POAPS Input */}
+                      <div className="flex flex-col gap-2">
+                        <label className="text-[10px] text-black uppercase tracking-widest font-bold">POAPS</label>
+                        <input 
+                          type="number" 
+                          value={charPoaps}
+                          onChange={(e) => setCharPoaps(e.target.value)}
+                          min="0"
+                          max="999"
+                          className="w-full border-2 border-black p-3 font-mono-tech text-sm font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#74ea74] transition-shadow bg-white text-black"
+                          placeholder="0"
+                        />
+                      </div>
+
+                      {/* Portrait Image Input (Now "PFP of Discord") */}
+                      <div className="flex flex-col gap-2">
+                        <label className="text-[10px] text-black uppercase tracking-widest font-bold">PFP of Discord</label>
+                        <input 
+                          id="image-upload"
+                          type="file" 
+                          accept="image/*"
+                          onChange={handleImageUpload}
+                          className="w-full border-2 border-black font-mono-tech text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#74ea74] transition-shadow bg-white text-black file:mr-4 file:py-3 file:px-4 file:rounded-none file:border-0 file:border-r-2 file:border-black file:text-xs file:font-bold file:bg-black file:text-white hover:file:bg-gray-800 cursor-pointer"
+                        />
+                      </div>
+
+                      {/* Quote Input */}
+                      <div className="flex flex-col gap-2">
+                        <div className="flex justify-between items-center">
+                          <label className="text-[10px] text-black uppercase tracking-widest font-bold">Ritual Quote</label>
+                          <button 
+                            onClick={() => setCharQuote(RITUAL_QUOTES[Math.floor(Math.random() * RITUAL_QUOTES.length)])}
+                            className="text-[8px] bg-black border border-black text-white px-2 py-1 font-bold tracking-widest hover:bg-gray-800 transition-colors cursor-pointer"
+                          >
+                            RANDOMIZE
+                          </button>
+                        </div>
+                        <textarea 
+                          value={charQuote}
+                          onChange={(e) => setCharQuote(e.target.value.toUpperCase())}
+                          maxLength={120}
+                          rows={2}
+                          className="w-full border-2 border-black p-3 font-mono-tech text-xs font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#74ea74] transition-shadow bg-white text-black resize-none"
+                          placeholder="ENTER QUOTE"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div className="flex flex-col gap-3 mt-4">
+                      <Button 
+                        variant="primary" 
+                        className="py-4 text-lg disabled:opacity-50 disabled:cursor-not-allowed border-black" 
+                        onClick={handleDownload}
+                        disabled={isDownloading}
+                      >
+                        {isDownloading ? 'PROCESSING...' : 'Download PNG'}
+                      </Button>
+                      <Button variant="dashed" className="w-full border-black" onClick={handleReset}>Reset</Button>
+                    </div>
+                  </div>
+                </aside>
+              </main>
+
+              {/* --- BOTTOM BAR --- */}
+              <footer 
+                className="border-t-2 border-black p-2 text-black flex justify-between items-center text-[10px] font-bold uppercase tracking-widest overflow-hidden whitespace-nowrap z-10 transition-colors duration-500"
+                style={getRootStyle()}
+              >
+                <div className="flex items-center gap-2">
+                  <a href="https://x.com/ritualnet" target="_blank" rel="noopener noreferrer" className="hover:opacity-70 transition-opacity">ritualnet</a>
+                  <span className="opacity-50">|</span>
+                  <a href="https://x.com/ritualfnd" target="_blank" rel="noopener noreferrer" className="hover:opacity-70 transition-opacity">ritualfnd</a>
+                </div>
+                <div className="flex items-center gap-2">
+                  <a href="https://x.com/zasswff_" target="_blank" rel="noopener noreferrer" className="hover:opacity-70 transition-opacity">artist</a>
+                  <span className="opacity-50">|</span>
+                  <a href="https://x.com/TheEren123_" target="_blank" rel="noopener noreferrer" className="hover:opacity-70 transition-opacity">builder</a>
+                </div>
+              </footer>
+
+            </div>
+          );
+        }
+
+        // --- Render App ---
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
